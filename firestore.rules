@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'xp', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'bio', 'locationLabel', 'xp', 'reducedMotion', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isShortString(data.displayName, 1, 80)
+        && (!('email' in data) || isShortString(data.email, 0, 160))
+        && (!('bio' in data) || isShortString(data.bio, 0, 320))
+        && (!('locationLabel' in data) || isShortString(data.locationLabel, 0, 120))
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && (!('reducedMotion' in data) || data.reducedMotion is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedObject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'objectName', 'category', 'summary', 'likelyMaterials', 'visibleCondition', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'objectName', 'category', 'summary', 'likelyMaterials', 'visibleCondition', 'reusePotential', 'estimatedWeightKg', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isShortString(data.objectName, 1, 160)
+        && isShortString(data.category, 1, 60)
+        && isShortString(data.summary, 1, 800)
+        && data.likelyMaterials is list && data.likelyMaterials.size() <= 12
+        && (data.likelyMaterials.size() == 0 || data.likelyMaterials[0] is string)
+        && isShortString(data.visibleCondition, 1, 80)
+        && (!('reusePotential' in data) || isShortString(data.reusePotential, 0, 60))
+        && (!('estimatedWeightKg' in data) || (data.estimatedWeightKg is number && data.estimatedWeightKg >= 0 && data.estimatedWeightKg <= 5000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedTransformation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'sourceObject', 'difficulty', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'sourceObject', 'description', 'difficulty', 'estimatedCost', 'completionTime', 'diagramType', 'estimatedWasteDivertedKg', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isShortString(data.title, 1, 140)
+        && isShortString(data.sourceObject, 1, 160)
+        && (!('description' in data) || isShortString(data.description, 0, 800))
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && (!('estimatedCost' in data) || isShortString(data.estimatedCost, 0, 40))
+        && (!('completionTime' in data) || isShortString(data.completionTime, 0, 60))
+        && (!('diagramType' in data) || data.diagramType in ['planter', 'lamp', 'shelf', 'organizer', 'bag', 'furniture', 'art'])
+        && (!('estimatedWasteDivertedKg' in data) || (data.estimatedWasteDivertedKg is number && data.estimatedWasteDivertedKg >= 0 && data.estimatedWasteDivertedKg <= 5000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data, userId) {
+      return data.keys().hasAll(['ownerId', 'actionType', 'title', 'xpEarned', 'verification', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actionType', 'title', 'material', 'weightKg', 'co2eKg', 'moneySavedUsd', 'xpEarned', 'verification', 'dedupeKey', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.actionType in ['analyze', 'reuse', 'repair', 'donate', 'listing', 'recycle', 'transform', 'mission']
+        && isShortString(data.title, 1, 140)
+        && (!('material' in data) || isShortString(data.material, 0, 60))
+        && (!('weightKg' in data) || (data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 5000))
+        && (!('co2eKg' in data) || (data.co2eKg is number && data.co2eKg >= 0 && data.co2eKg <= 10000))
+        && (!('moneySavedUsd' in data) || (data.moneySavedUsd is number && data.moneySavedUsd >= 0 && data.moneySavedUsd <= 50000))
+        && data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 500
+        && data.verification in ['Self-reported', 'App-recorded']
+        && (!('dedupeKey' in data) || isShortString(data.dedupeKey, 0, 120))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFavorite(data, userId, listingId) {
+      return data.keys().hasAll(['ownerId', 'listingId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'listingId', 'createdAt'])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.listingId == listingId
+        && isValidId(data.listingId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['sellerId', 'sellerDisplayName', 'title', 'description', 'category', 'condition', 'priceUsd', 'isFree', 'location', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sellerId', 'sellerDisplayName', 'title', 'description', 'category', 'condition', 'priceUsd', 'isFree', 'location', 'status', 'imageUrl', 'createdAt', 'updatedAt'])
+        && data.sellerId == request.auth.uid
+        && isShortString(data.sellerDisplayName, 1, 80)
+        && isShortString(data.title, 2, 140)
+        && isShortString(data.description, 2, 1000)
+        && isShortString(data.category, 1, 60)
+        && isShortString(data.condition, 1, 60)
+        && data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000
+        && data.isFree is bool
+        && isShortString(data.location, 1, 120)
+        && data.status in ['available', 'claimed', 'removed']
+        && (!('imageUrl' in data) || isShortString(data.imageUrl, 0, 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data, listingId) {
+      return data.keys().hasAll(['listingId', 'senderId', 'senderName', 'sellerId', 'message', 'createdAt'])
+        && data.keys().hasOnly(['listingId', 'senderId', 'senderName', 'sellerId', 'message', 'createdAt'])
+        && data.listingId == listingId
+        && data.senderId == request.auth.uid
+        && isShortString(data.senderName, 1, 80)
+        && isValidId(data.sellerId)
+        && isShortString(data.message, 1, 600)
+        && data.createdAt is timestamp;
+    }
+
+    // Users (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'locationLabel', 'xp', 'reducedMotion', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // Saved object scans
+      match /savedObjects/{objectId} {
+        allow get: if isValidId(userId) && isValidId(objectId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(objectId)
+          && isOwner(userId)
+          && isValidSavedObject(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(objectId) && isOwner(userId);
+      }
+
+      // Saved second-life transformations
+      match /savedTransformations/{transformationId} {
+        allow get: if isValidId(userId) && isValidId(transformationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(transformationId)
+          && isOwner(userId)
+          && isValidSavedTransformation(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(transformationId) && isOwner(userId);
+      }
+
+      // Sustainability activity log
+      match /activities/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(activityId)
+          && isOwner(userId)
+          && isValidActivity(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+
+      // Favorites references
+      match /favorites/{listingId} {
+        allow get: if isValidId(userId) && isValidId(listingId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(listingId)
+          && isOwner(userId)
+          && isValidFavorite(incoming(), userId, listingId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(listingId) && isOwner(userId);
+      }
+    }
+
+    // Public reuse marketplace (no PII stored)
+    match /marketplaceListings/{listingId} {
+      allow get: if isValidId(listingId) && resource.data.status != 'removed';
+      allow list: if resource.data.status == 'available' || (isSignedIn() && resource.data.sellerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().status == 'available'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && existing().sellerId == request.auth.uid
+        && existing().status != 'removed'
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'condition', 'priceUsd', 'isFree', 'location', 'status', 'imageUrl', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && existing().sellerId == request.auth.uid;
+
+      // Buyer-to-seller inquiries
+      match /inquiries/{inquiryId} {
+        allow get: if isSignedIn() && isValidId(listingId) && isValidId(inquiryId)
+          && (resource.data.senderId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+        allow list: if isSignedIn()
+          && (resource.data.senderId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+        allow create: if isVerifiedUser()
+          && isValidId(listingId) && isValidId(inquiryId)
+          && isValidInquiry(incoming(), listingId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/marketplaceListings/$(listingId))
+          && get(/databases/$(database)/documents/marketplaceListings/$(listingId)).data.sellerId == incoming().sellerId
+          && get(/databases/$(database)/documents/marketplaceListings/$(listingId)).data.status == 'available';
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NUVORA AI",
+  "description": "A New Life for Everything. An intelligent circular economy platform to identify objects, discover upcycling transformations, plan repairs, reuse, donate, and recycle responsibly.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

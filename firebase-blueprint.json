@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and sustainability preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 320 },
+        "locationLabel": { "type": "string", "maxLength": 120 },
+        "xp": { "type": "number" },
+        "reducedMotion": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "xp", "createdAt", "updatedAt"]
+    },
+    "SavedObject": {
+      "title": "SavedObject",
+      "description": "User-saved object analysis record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "objectName": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "likelyMaterials": { "type": "array" },
+        "visibleCondition": { "type": "string", "maxLength": 80 },
+        "reusePotential": { "type": "string", "maxLength": 60 },
+        "estimatedWeightKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "objectName", "category", "summary", "likelyMaterials", "visibleCondition", "createdAt"]
+    },
+    "SavedTransformation": {
+      "title": "SavedTransformation",
+      "description": "User-saved upcycling blueprint",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "sourceObject": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "estimatedCost": { "type": "string", "maxLength": 40 },
+        "completionTime": { "type": "string", "maxLength": 60 },
+        "diagramType": { "type": "string", "enum": ["planter", "lamp", "shelf", "organizer", "bag", "furniture", "art"] },
+        "estimatedWasteDivertedKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "sourceObject", "difficulty", "createdAt"]
+    },
+    "ActivityRecord": {
+      "title": "ActivityRecord",
+      "description": "Recorded sustainable user action with XP and estimated impact",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "enum": ["analyze", "reuse", "repair", "donate", "listing", "recycle", "transform", "mission"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "material": { "type": "string", "maxLength": 60 },
+        "weightKg": { "type": "number" },
+        "co2eKg": { "type": "number" },
+        "moneySavedUsd": { "type": "number" },
+        "xpEarned": { "type": "number" },
+        "verification": { "type": "string", "enum": ["Self-reported", "App-recorded"] },
+        "dedupeKey": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actionType", "title", "xpEarned", "verification", "createdAt"]
+    },
+    "MarketplaceListing": {
+      "title": "MarketplaceListing",
+      "description": "Public reuse marketplace listing (no PII stored)",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerDisplayName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "condition": { "type": "string", "maxLength": 60 },
+        "priceUsd": { "type": "number" },
+        "isFree": { "type": "boolean" },
+        "location": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["available", "claimed", "removed"] },
+        "imageUrl": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "sellerDisplayName", "title", "description", "category", "condition", "priceUsd", "isFree", "location", "status", "createdAt", "updatedAt"]
+    },
+    "FavoriteRecord": {
+      "title": "FavoriteRecord",
+      "description": "Saved marketplace listing reference for a user",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "listingId", "createdAt"]
+    },
+    "ListingInquiry": {
+      "title": "ListingInquiry",
+      "description": "Safe in-app message inquiry on a marketplace listing",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "message": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "senderId", "senderName", "sellerId", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only user profile document containing PII (email)"
+    },
+    "/users/{userId}/savedObjects/{objectId}": {
+      "schema": { "$ref": "SavedObject" },
+      "description": "User's saved object analysis records"
+    },
+    "/users/{userId}/savedTransformations/{transformationId}": {
+      "schema": { "$ref": "SavedTransformation" },
+      "description": "User's saved second-life transformation plans"
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "ActivityRecord" },
+      "description": "User's recorded sustainability activities and XP"
+    },
+    "/users/{userId}/favorites/{listingId}": {
+      "schema": { "$ref": "FavoriteRecord" },
+      "description": "User's saved marketplace favorites"
+    },
+    "/marketplaceListings/{listingId}": {
+      "schema": { "$ref": "MarketplaceListing" },
+      "description": "Publicly readable community reuse listings without PII"
+    },
+    "/marketplaceListings/{listingId}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "ListingInquiry" },
+      "description": "Buyer-to-seller inquiries scoped to participants"
+    }
+  }
+}
